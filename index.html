@@ -1,87 +1,91 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>똥 피하기 게임</title>
 
 <style>
-  * {
-    box-sizing: border-box;
-    touch-action: none;
-  }
+*{
+    box-sizing:border-box;
+    touch-action:none;
+}
 
-  body {
-    margin: 0;
-    overflow: hidden;
-    background: #87ceeb;
-    font-family: Arial, sans-serif;
-  }
+body{
+    margin:0;
+    overflow:hidden;
+    background:#87ceeb;
+    font-family:Arial,sans-serif;
+}
 
-  #game {
-    position: relative;
-    width: 100vw;
-    height: 100vh;
-    background: linear-gradient(#87ceeb, #dff6ff);
-    overflow: hidden;
-  }
+#game{
+    position:relative;
+    width:100vw;
+    height:100vh;
+    overflow:hidden;
+    background:linear-gradient(#87ceeb,#dff6ff);
+}
 
-  #player {
-    position: absolute;
-    bottom: 20px;
-    left: 50%;
-    width: 50px;
-    height: 50px;
-    transform: translateX(-50%);
-    font-size: 42px;
-    text-align: center;
-  }
+#player{
+    position:absolute;
+    bottom:20px;
+    left:50%;
+    width:50px;
+    height:50px;
+    transform:translateX(-50%);
+    font-size:42px;
+    text-align:center;
+}
 
-  .poop {
-    position: absolute;
-    top: -50px;
-    width: 40px;
-    height: 40px;
-    font-size: 36px;
-    text-align: center;
-  }
+.poop{
+    position:absolute;
+    top:-50px;
+    width:40px;
+    height:40px;
+    font-size:36px;
+    text-align:center;
+}
 
-  #gameOver {
-    display: none;
-    position: absolute;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.6);
-    color: white;
-    font-size: 42px;
-    font-weight: bold;
-    justify-content: center;
-    align-items: center;
-    flex-direction: column;
-    z-index: 10;
-  }
+#gameOver{
+    display:none;
+    position:absolute;
+    inset:0;
+    background:rgba(0,0,0,0.65);
+    color:white;
+    font-size:42px;
+    font-weight:bold;
+    justify-content:center;
+    align-items:center;
+    flex-direction:column;
+    z-index:10;
+}
 
-  #restart {
-    margin-top: 20px;
-    padding: 12px 24px;
-    font-size: 20px;
-    border: none;
-    border-radius: 10px;
-    background: white;
-    color: black;
-  }
+#restart{
+    margin-top:20px;
+    padding:12px 24px;
+    font-size:20px;
+    border:none;
+    border-radius:10px;
+    cursor:pointer;
+}
 </style>
 </head>
 
 <body>
+
 <div id="game">
-  <div id="player">🙂</div>
-  <div id="gameOver">
-    게임 오버
-    <button id="restart">다시 시작</button>
-  </div>
+
+    <div id="player">🙂</div>
+
+    <div id="gameOver">
+        💩 게임 오버 💩
+        <button id="restart">다시 시작</button>
+    </div>
+
 </div>
 
 <script>
+
 const game = document.getElementById("game");
 const player = document.getElementById("player");
 const gameOverScreen = document.getElementById("gameOver");
@@ -92,136 +96,311 @@ let moveDirection = 0;
 let isGameOver = false;
 let poops = [];
 
-const playerSpeed = 6;
+const playerSpeed = 7;
 const playerWidth = 50;
 const poopSize = 40;
 
 let touchStartX = null;
 
-function updatePlayer() {
-  if (isGameOver) return;
+/* ==========================
+   철퍼덕 효과음
+========================== */
 
-  playerX += moveDirection * playerSpeed;
+function playHitSound(){
 
-  if (playerX < playerWidth / 2) {
-    playerX = playerWidth / 2;
-  }
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
 
-  if (playerX > window.innerWidth - playerWidth / 2) {
-    playerX = window.innerWidth - playerWidth / 2;
-  }
+    const osc1 = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const gain = ctx.createGain();
 
-  player.style.left = playerX + "px";
+    osc1.type = "sawtooth";
+    osc2.type = "triangle";
+
+    osc1.frequency.setValueAtTime(180, ctx.currentTime);
+    osc1.frequency.exponentialRampToValueAtTime(
+        40,
+        ctx.currentTime + 0.35
+    );
+
+    osc2.frequency.setValueAtTime(90, ctx.currentTime);
+    osc2.frequency.exponentialRampToValueAtTime(
+        25,
+        ctx.currentTime + 0.35
+    );
+
+    gain.gain.setValueAtTime(0.4, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(
+        0.001,
+        ctx.currentTime + 0.35
+    );
+
+    osc1.connect(gain);
+    osc2.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc1.start();
+    osc2.start();
+
+    osc1.stop(ctx.currentTime + 0.35);
+    osc2.stop(ctx.currentTime + 0.35);
+
+    if(navigator.vibrate){
+        navigator.vibrate(150);
+    }
 }
 
-function createPoop() {
-  if (isGameOver) return;
+/* ==========================
+   플레이어
+========================== */
 
-  const poop = document.createElement("div");
-  poop.className = "poop";
-  poop.textContent = "💩";
+function updatePlayer(){
 
-  const x = Math.random() * (window.innerWidth - poopSize);
-  const speed = 2 + Math.random() * 5;
+    if(isGameOver) return;
 
-  poop.style.left = x + "px";
-  poop.style.top = "-50px";
+    playerX += moveDirection * playerSpeed;
 
-  game.appendChild(poop);
-
-  poops.push({
-    element: poop,
-    x: x,
-    y: -50,
-    speed: speed
-  });
-}
-
-function updatePoops() {
-  if (isGameOver) return;
-
-  for (let i = poops.length - 1; i >= 0; i--) {
-    const poop = poops[i];
-    poop.y += poop.speed;
-    poop.element.style.top = poop.y + "px";
-
-    if (checkCollision(poop)) {
-      gameOver();
-      return;
+    if(playerX < playerWidth/2){
+        playerX = playerWidth/2;
     }
 
-    if (poop.y > window.innerHeight) {
-      poop.element.remove();
-      poops.splice(i, 1);
+    if(playerX > window.innerWidth - playerWidth/2){
+        playerX = window.innerWidth - playerWidth/2;
     }
-  }
+
+    player.style.left = playerX + "px";
 }
 
-function checkCollision(poop) {
-  const playerRect = player.getBoundingClientRect();
-  const poopRect = poop.element.getBoundingClientRect();
+/* ==========================
+   똥 생성
+========================== */
 
-  return !(
-    playerRect.right < poopRect.left ||
-    playerRect.left > poopRect.right ||
-    playerRect.bottom < poopRect.top ||
-    playerRect.top > poopRect.bottom
-  );
+function createPoop(){
+
+    if(isGameOver) return;
+
+    const poop = document.createElement("div");
+
+    poop.className = "poop";
+    poop.textContent = "💩";
+
+    const x =
+        Math.random() *
+        (window.innerWidth - poopSize);
+
+    const speed =
+        2 + Math.random() * 5;
+
+    poop.style.left = x + "px";
+    poop.style.top = "-50px";
+
+    game.appendChild(poop);
+
+    poops.push({
+        element:poop,
+        x:x,
+        y:-50,
+        speed:speed
+    });
 }
 
-function gameLoop() {
-  updatePlayer();
-  updatePoops();
+/* ==========================
+   충돌 검사
+========================== */
 
-  if (!isGameOver) {
-    requestAnimationFrame(gameLoop);
-  }
+function checkCollision(poop){
+
+    const playerRect =
+        player.getBoundingClientRect();
+
+    const poopRect =
+        poop.element.getBoundingClientRect();
+
+    return !(
+        playerRect.right < poopRect.left ||
+        playerRect.left > poopRect.right ||
+        playerRect.bottom < poopRect.top ||
+        playerRect.top > poopRect.bottom
+    );
 }
 
-function gameOver() {
-  isGameOver = true;
-  moveDirection = 0;
-  gameOverScreen.style.display = "flex";
+/* ==========================
+   똥 업데이트
+========================== */
+
+function updatePoops(){
+
+    if(isGameOver) return;
+
+    for(let i=poops.length-1;i>=0;i--){
+
+        const poop = poops[i];
+
+        poop.y += poop.speed;
+
+        poop.element.style.top =
+            poop.y + "px";
+
+        if(checkCollision(poop)){
+            gameOver();
+            return;
+        }
+
+        if(poop.y > window.innerHeight){
+
+            poop.element.remove();
+
+            poops.splice(i,1);
+        }
+    }
 }
 
-function restartGame() {
-  poops.forEach(poop => poop.element.remove());
-  poops = [];
+/* ==========================
+   게임 루프
+========================== */
 
-  playerX = window.innerWidth / 2;
-  player.style.left = playerX + "px";
+function gameLoop(){
 
-  isGameOver = false;
-  gameOverScreen.style.display = "none";
+    updatePlayer();
+    updatePoops();
 
-  gameLoop();
+    if(!isGameOver){
+        requestAnimationFrame(gameLoop);
+    }
 }
 
-game.addEventListener("touchstart", function(e) {
-  touchStartX = e.touches[0].clientX;
+/* ==========================
+   게임 오버
+========================== */
+
+function gameOver(){
+
+    if(isGameOver) return;
+
+    isGameOver = true;
+
+    moveDirection = 0;
+
+    playHitSound();
+
+    gameOverScreen.style.display = "flex";
+}
+
+/* ==========================
+   재시작
+========================== */
+
+function restartGame(){
+
+    poops.forEach(
+        poop => poop.element.remove()
+    );
+
+    poops = [];
+
+    playerX = window.innerWidth/2;
+
+    player.style.left =
+        playerX + "px";
+
+    moveDirection = 0;
+
+    isGameOver = false;
+
+    gameOverScreen.style.display = "none";
+
+    gameLoop();
+}
+
+/* ==========================
+   모바일 터치
+========================== */
+
+game.addEventListener("touchstart",(e)=>{
+
+    touchStartX =
+        e.touches[0].clientX;
+
 });
 
-game.addEventListener("touchmove", function(e) {
-  if (isGameOver) return;
+game.addEventListener("touchmove",(e)=>{
 
-  const currentX = e.touches[0].clientX;
-  const diffX = currentX - touchStartX;
+    if(isGameOver) return;
 
-  if (diffX < -10) {
-    moveDirection = -1;
-  } else if (diffX > 10) {
-    moveDirection = 1;
-  }
+    const currentX =
+        e.touches[0].clientX;
+
+    const diff =
+        currentX - touchStartX;
+
+    if(diff < -10){
+        moveDirection = -1;
+    }
+    else if(diff > 10){
+        moveDirection = 1;
+    }
+
 });
 
-game.addEventListener("touchend", function() {
-  moveDirection = 0;
+game.addEventListener("touchend",()=>{
+
+    moveDirection = 0;
+
 });
 
-restartBtn.addEventListener("click", restartGame);
+/* ==========================
+   PC 방향키
+========================== */
 
-setInterval(createPoop, 700);
+document.addEventListener(
+    "keydown",
+    (e)=>{
+
+        if(isGameOver) return;
+
+        if(e.key==="ArrowLeft"){
+            moveDirection = -1;
+        }
+
+        if(e.key==="ArrowRight"){
+            moveDirection = 1;
+        }
+
+    }
+);
+
+document.addEventListener(
+    "keyup",
+    (e)=>{
+
+        if(
+            e.key==="ArrowLeft" ||
+            e.key==="ArrowRight"
+        ){
+            moveDirection = 0;
+        }
+
+    }
+);
+
+/* ==========================
+   재시작 버튼
+========================== */
+
+restartBtn.addEventListener(
+    "click",
+    restartGame
+);
+
+/* ==========================
+   시작
+========================== */
+
+setInterval(createPoop,700);
+
 gameLoop();
+
 </script>
+
 </body>
 </html>
